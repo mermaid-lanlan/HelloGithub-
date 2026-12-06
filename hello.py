@@ -11,7 +11,7 @@ def greet(name: str = "World") -> str:
 
 
 def main() -> None:
-    print(greet())
+    print(greet("Python"))
 
 
 if __name__ == "__main__":
