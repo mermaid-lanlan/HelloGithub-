@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>噜妹 · Persona Test GUI</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1d2129; --line:#2a2f3a;
+    --fg:#e6e8ec; --muted:#8b93a1; --accent:#f0a35e; --accent2:#7cc4a4;
+    --danger:#e06c75;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+    padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);}
+  .brand{font-weight:600;letter-spacing:.5px}
+  .brand small{color:var(--muted);font-weight:400;margin-left:8px}
+  .spacer{flex:1}
+  select,button,textarea,input{font:inherit;color:var(--fg);background:var(--panel2);
+    border:1px solid var(--line);border-radius:8px;padding:6px 10px;outline:none}
+  select:focus,textarea:focus{border-color:var(--accent)}
+  button{cursor:pointer;transition:border-color .15s}
+  button:hover{border-color:var(--accent)}
+  button.primary{background:var(--accent);color:#20160c;border-color:var(--accent);font-weight:600}
+  button.primary:disabled{opacity:.5;cursor:not-allowed}
+  main{display:grid;grid-template-columns:1fr 460px;gap:0;height:calc(100vh - 58px)}
+  @media (max-width:900px){main{grid-template-columns:1fr;height:auto}}
+  .chat{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+  .messages{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+  .msg{display:flex;flex-direction:column;gap:4px;max-width:92%}
+  .msg.user{align-self:flex-end;align-items:flex-end}
+  .who{font-size:12px;color:var(--muted)}
+  .bubble{padding:10px 13px;border-radius:12px;background:var(--panel2);
+    border:1px solid var(--line);white-space:pre-wrap;word-break:break-word}
+  .msg.user .bubble{background:#2b2f24;border-color:#3b4030}
+  .msg.error .bubble{border-color:var(--danger);color:#ffb3b8}
+  .reasoning{color:var(--muted);font-size:12px;border-left:2px solid var(--line);
+    padding-left:8px;margin-bottom:8px;display:none;white-space:pre-wrap}
+  .reasoning.show{display:block}
+  .msg-meta{font-size:11px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .composer{display:flex;gap:10px;padding:14px;border-top:1px solid var(--line);background:var(--panel)}
+  .composer textarea{flex:1;resize:none;height:64px;line-height:1.5}
+  .inspector{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+  .tabs{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .tabs button{background:transparent;border-color:transparent;color:var(--muted);padding:5px 10px}
+  .tabs button.active{color:var(--fg);border-color:var(--line);background:var(--panel2)}
+  .stats{padding:9px 14px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;display:flex;flex-wrap:wrap;gap:10px}
+  .stats b{color:var(--accent);font-weight:600}
+  .panel{flex:1;overflow-y:auto;padding:12px 14px}
+  .seg{border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+  .seg-head{display:flex;align-items:center;gap:8px;padding:7px 11px;background:var(--panel2);font-size:12px}
+  .seg-id{font-weight:700;color:var(--accent)}
+  .seg-title{color:var(--fg)}
+  .seg-tok{margin-left:auto;color:var(--muted);font-family:ui-monospace,monospace}
+  .badge{font-size:10px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+  .badge.cache{color:var(--accent2);border-color:#33574a}
+  .seg pre{margin:0;padding:10px 12px;white-space:pre-wrap;word-break:break-word;
+    font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cfd5df}
+  pre.json{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;
+    white-space:pre-wrap;word-break:break-word;font:12px/1.5 ui-monospace,monospace;color:#cfd5df}
+  .hint{color:var(--muted);font-size:12px;padding:8px 2px}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+    background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+    padding:8px 14px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">噜妹 <small>Persona Test GUI</small></div>
+  <div class="spacer"></div>
+  <select id="mode" title="mock = 离线回放，不发请求">
+    <option value="mock">离线回放</option>
+    <option value="live">真实 DeepSeek</option>
+  </select>
+  <select id="model" title="模型">
+    <option value="deepseek-chat">deepseek-chat</option>
+    <option value="deepseek-reasoner">deepseek-reasoner</option>
+  </select>
+  <select id="mood" title="心情预设（只注入 S7）"></select>
+  <button id="clear">清空对话</button>
+</header>
+
+<main>
+  <section class="chat">
+    <div class="messages" id="messages"></div>
+    <div class="composer">
+      <textarea id="input" placeholder="对噜妹说点什么……（Enter 发送，Shift+Enter 换行）"></textarea>
+      <button class="primary" id="send">发送</button>
+    </div>
+  </section>
+
+  <aside class="inspector">
+    <div class="tabs">
+      <button data-tab="segments" class="active">提示词分段</button>
+      <button data-tab="body">请求体</button>
+    </div>
+    <div class="stats" id="stats">
+      <span>前缀 hash <b>—</b></span><span>前缀 <b>—</b> token</span>
+    </div>
+    <div class="panel" id="panel">
+      <div class="hint">正在加载角色卡……</div>
+    </div>
+  </aside>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = {
+  persona: "lumei",
+  moods: [],
+  history: [],
+  tab: "segments",
+  prompt: null,
+  streaming: false,
+};
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+// ---------------- 初始化 ----------------
+async function init() {
+  const res = await fetch("/api/personas");
+  const data = await res.json();
+  const p = data.personas[0];
+  if (!p) { toast("没有可用的角色卡"); return; }
+  state.persona = p.id;
+  state.moods = p.moods || [];
+
+  const moodSel = $("mood");
+  moodSel.innerHTML = "";
+  moodSel.appendChild(new Option("无附加心情", ""));
+  for (const m of state.moods) moodSel.appendChild(new Option(m.label + "（" + m.id + "）", m.id));
+
+  if (p.greeting) pushMessage("assistant", p.greeting, { label: p.name });
+  await refreshPrompt();
+}
+
+// ---------------- 对话渲染 ----------------
+function pushMessage(role, text, opts = {}) {
+  const wrap = el("div", "msg " + role);
+  const who = el("div", "who", opts.label || (role === "user" ? "你" : "噜妹"));
+  const bubble = el("div", "bubble");
+  const reasoning = el("div", "reasoning");
+  const body = el("span", "text", text || "");
+  bubble.appendChild(reasoning);
+  bubble.appendChild(body);
+  wrap.appendChild(who);
+  wrap.appendChild(bubble);
+  if (opts.meta) wrap.appendChild(el("div", "msg-meta", opts.meta));
+  $("messages").appendChild(wrap);
+  $("messages").scrollTop = $("messages").scrollHeight;
+  return { wrap, bubble, reasoning, body, meta: opts.meta };
+}
+
+function setMeta(node, text) {
+  let m = node.wrap.querySelector(".msg-meta");
+  if (!m) { m = el("div", "msg-meta"); node.wrap.appendChild(m); }
+  m.textContent = text;
+}
+
+// ---------------- 发送 ----------------
+async function send() {
+  if (state.streaming) return;
+  const input = $("input").value.trim();
+  if (!input) return;
+  $("input").value = "";
+  pushMessage("user", input, { label: "你" });
+
+  const node = pushMessage("assistant", "", { label: "噜妹" });
+  let text = "", reasoning = "", meta = null;
+  state.streaming = true;
+  $("send").disabled = true;
+
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        persona: state.persona,
+        mode: $("mode").value,
+        model: $("model").value,
+        mood: $("mood").value,
+        input,
+        history: state.history,
+      }),
+    });
+
+    if (!res.ok || !res.body) {
+      const err = await res.json().catch(() => ({ error: "HTTP " + res.status }));
+      node.wrap.classList.add("error");
+      node.body.textContent = err.error || "请求失败";
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf("\n\n")) >= 0) {
+        const chunk = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        const line = chunk.split("\n").find((l) => l.startsWith("data: "));
+        if (!line) continue;
+        const ev = JSON.parse(line.slice(6));
+        if (ev.type === "meta") {
+          meta = ev;
+          renderStats(ev);
+        } else if (ev.type === "text") {
+          text += ev.text;
+          node.body.textContent = text;
+        } else if (ev.type === "reasoning") {
+          reasoning += ev.text;
+          node.reasoning.textContent = "[思考] " + reasoning;
+          node.reasoning.classList.add("show");
+        } else if (ev.type === "usage") {
+          if (meta) {
+            meta.usage = ev;
+            setMeta(node, usageLine(ev));
+          }
+        } else if (ev.type === "done") {
+          if (ev.finish_reason === "cancelled") setMeta(node, "已取消");
+        } else if (ev.type === "error") {
+          node.wrap.classList.add("error");
+          node.body.textContent = "出错（" + ev.action + "）：" + ev.message;
+        }
+      }
+    }
+
+    if (text) {
+      state.history.push({ role: "user", content: input });
+      state.history.push({ role: "assistant", content: text });
+    }
+    if (!node.wrap.querySelector(".msg-meta") && meta) {
+      setMeta(node, "前缀 " + meta.prefix_tokens + " token · 共 " + meta.total_tokens + " token");
+    }
+  } catch (e) {
+    node.wrap.classList.add("error");
+    node.body.textContent = "网络错误：" + e.message;
+  } finally {
+    state.streaming = false;
+    $("send").disabled = false;
+    $("input").focus();
+    refreshPrompt();
+  }
+}
+
+function usageLine(u) {
+  const hit = u.cached_tokens ? " · 缓存命中 " + u.cached_tokens : "";
+  return "in " + u.prompt_tokens + " / out " + u.completion_tokens + hit;
+}
+
+// ---------------- 提示词检查 ----------------
+async function refreshPrompt() {
+  const payload = {
+    persona: state.persona,
+    model: $("model").value,
+    mood: $("mood").value,
+    input: $("input").value.trim() || "（示例输入：今天好累）",
+    history: state.history,
+  };
+  const res = await fetch("/api/prompt", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "HTTP " + res.status }));
+    $("panel").innerHTML = "";
+    $("panel").appendChild(el("div", "hint", "提示词生成失败：" + err.error));
+    return;
+  }
+  state.prompt = await res.json();
+  renderStats({ prefix_hash: state.prompt.prefix_hash, prefix_tokens: state.prompt.prefix_tokens, total_tokens: state.prompt.total_tokens });
+  renderPanel();
+}
+
+function renderStats(m) {
+  const stats = $("stats");
+  stats.innerHTML = "";
+  const add = (k, v, hot) => {
+    const s = el("span");
+    s.appendChild(document.createTextNode(k + " "));
+    const b = el("b", "", v);
+    if (hot) b.style.color = "var(--accent2)";
+    s.appendChild(b);
+    stats.appendChild(s);
+  };
+  add("前缀 hash", m.prefix_hash || "—");
+  add("前缀", (m.prefix_tokens ?? "—") + " token");
+  add("本轮总计", (m.total_tokens ?? "—") + " token");
+  add("model", m.model || $("model").value);
+}
+
+function renderPanel() {
+  const panel = $("panel");
+  panel.innerHTML = "";
+  if (!state.prompt) return;
+
+  if (state.tab === "segments") {
+    const hint = el("div", "hint",
+      "S1~S4 构成缓存前缀（换心情/换历史都不变）；S5~S7 每轮变化。");
+    panel.appendChild(hint);
+    for (const s of state.prompt.segments) {
+      const seg = el("div", "seg");
+      const head = el("div", "seg-head");
+      head.appendChild(el("span", "seg-id", s.id));
+      head.appendChild(el("span", "seg-title", s.title));
+      head.appendChild(el("span", "badge" + (s.cacheable ? " cache" : ""), s.cacheable ? "缓存前缀" : "每轮变化"));
+      head.appendChild(el("span", "seg-tok", s.tokens + " tok"));
+      const pre = el("pre", "", s.text);
+      seg.appendChild(head);
+      seg.appendChild(pre);
+      panel.appendChild(seg);
+    }
+    const mh = el("div", "hint", "最终 messages（" + state.prompt.messages.length + " 条）");
+    panel.appendChild(mh);
+    for (const m of state.prompt.messages) {
+      panel.appendChild(el("div", "hint", "· " + m.role + " · " + m.chars + " 字符 — " + m.preview));
+    }
+  } else {
+    panel.appendChild(el("pre", "json", JSON.stringify(state.prompt.body, null, 2)));
+  }
+}
+
+// ---------------- 事件 ----------------
+$("send").addEventListener("click", send);
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$("mood").addEventListener("change", refreshPrompt);
+$("model").addEventListener("change", refreshPrompt);
+$("mode").addEventListener("change", () => {
+  toast($("mode").value === "mock"
+    ? "离线回放：回复是固定文案，注入效果请看右侧"
+    : "真实模式：需要 DEEPSEEK_API_KEY");
+});
+$("clear").addEventListener("click", () => {
+  state.history = [];
+  $("messages").innerHTML = "";
+  init().then(() => toast("对话已清空"));
+});
+document.querySelectorAll(".tabs button").forEach((b) => {
+  b.addEventListener("click", () => {
+    state.tab = b.dataset.tab;
+    document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("active", x === b));
+    renderPanel();
+  });
+});
+
+init();
+</script>
+</body>
+</html>

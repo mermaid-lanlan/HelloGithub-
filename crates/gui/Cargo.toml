@@ -1,0 +1,22 @@
+[package]
+name = "persona-gui"
+description = "简易 test GUI：角色提示词检查 + 基础对话"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "persona-gui"
+path = "src/main.rs"
+
+[dependencies]
+llm = { path = "../llm" }
+persona = { path = "../persona" }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+futures-util = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
